@@ -1,12 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { BookOpenText, Check, Clipboard, LoaderCircle, Sparkles, WandSparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookOpenText, Check, Clipboard, Cloud, Cpu, LoaderCircle, LockKeyhole, Sparkles, WandSparkles } from "lucide-react";
 
 type Mode = "simplify" | "summarize";
 
+type WorkerResponse =
+  | { type: "ready" }
+  | { id: string; type: "status"; message: string; progress?: number }
+  | { id: string; type: "result"; result: string }
+  | { id: string; type: "error"; error: string };
+
 const EXAMPLE_TEXT =
-  "Photosynthesis is the process by which plants convert light energy into chemical energy. It mainly takes place in the chloroplasts of leaves and requires carbon dioxide, water, and sunlight.";
+  "Photosynthesis is the process by which plants convert light energy into chemical energy.";
 
 export default function Home() {
   const [text, setText] = useState("");
@@ -15,11 +21,57 @@ export default function Home() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState("Starting the AI model");
+  const [modelProgress, setModelProgress] = useState<number | null>(null);
+  const [workerReady, setWorkerReady] = useState(false);
+  const workerRef = useRef<Worker | null>(null);
+  const requestIdRef = useRef<string | null>(null);
 
   const wordCount = useMemo(
     () => (text.trim() ? text.trim().split(/\s+/).length : 0),
     [text],
   );
+
+  useEffect(() => {
+    const worker = new Worker("/ai.worker.js", { type: "module" });
+    workerRef.current = worker;
+
+    worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      const message = event.data;
+      if (message.type === "ready") {
+        setWorkerReady(true);
+        return;
+      }
+      if (message.id !== requestIdRef.current) return;
+
+      if (message.type === "status") {
+        setLoadingMessage(message.message);
+        setModelProgress(typeof message.progress === "number" ? message.progress : null);
+      } else if (message.type === "result") {
+        setResult(message.result);
+        setLoading(false);
+        setModelProgress(null);
+      } else {
+        setError(message.error);
+        setLoading(false);
+        setModelProgress(null);
+      }
+    };
+
+    worker.onerror = (event) => {
+      setError(
+        `The local AI model could not start. Reload the page and try again. (${event.message || "Worker startup error"})`,
+      );
+      setLoading(false);
+      setModelProgress(null);
+    };
+
+    return () => {
+      worker.terminate();
+      workerRef.current = null;
+      setWorkerReady(false);
+    };
+  }, []);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -32,31 +84,18 @@ export default function Home() {
       return;
     }
 
-    setLoading(true);
-    setResult("");
-
-    try {
-      const response = await fetch("/api/transform", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.trim(), mode }),
-      });
-      const data = (await response.json()) as { result?: string; error?: string };
-
-      if (!response.ok || !data.result) {
-        throw new Error(data.error || "The text tool could not process your request.");
-      }
-
-      setResult(data.result);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "The text tool could not process your request. Please try again.",
-      );
-    } finally {
-      setLoading(false);
+    if (!workerRef.current || !workerReady) {
+      setError("The local AI model is still starting. Please try again in a moment.");
+      return;
     }
+
+    const requestId = crypto.randomUUID();
+    requestIdRef.current = requestId;
+    setLoading(true);
+    setLoadingMessage("Starting the AI model");
+    setModelProgress(null);
+    setResult("");
+    workerRef.current.postMessage({ id: requestId, text: text.trim(), mode });
   }
 
   async function copyResult() {
@@ -78,7 +117,7 @@ export default function Home() {
           </span>
         </a>
         <span className="rounded-full border border-[var(--line)] bg-white/70 px-3 py-1.5 text-sm font-medium text-[var(--muted-ink)] backdrop-blur">
-          Free study tool
+          Open-source AI · no API key
         </span>
       </header>
 
@@ -86,15 +125,21 @@ export default function Home() {
         <div className="mx-auto mb-9 max-w-3xl text-center sm:mb-12">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-[var(--mint)] px-3.5 py-2 text-sm font-semibold text-[var(--navy)]">
             <Sparkles size={16} aria-hidden="true" />
-            Free · no account needed
+            Generative AI · no account needed
           </div>
           <h1 className="font-display text-[clamp(2.6rem,7vw,5.25rem)] font-bold leading-[0.98] tracking-[-0.055em] text-[var(--navy)]">
             Understand more.<br />
             <span className="text-[var(--coral)]">Study smarter.</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[var(--muted-ink)] sm:text-xl">
-            Paste in a difficult text and make it easier to read or extract the key sentences—instantly and without a paid API.
+            Paste in a difficult text and let an open-source generative AI model rewrite it in simpler language or create a short summary.
           </p>
+        </div>
+
+        <div className="mx-auto mb-5 grid max-w-5xl gap-3 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-white/70 px-4 py-3 text-sm text-[var(--muted-ink)]"><Cpu size={18} className="text-[var(--coral)]" /><span><strong className="block text-[var(--navy)]">Real generative AI</strong>LaMini-FLAN-T5 creates new text</span></div>
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-white/70 px-4 py-3 text-sm text-[var(--muted-ink)]"><LockKeyhole size={18} className="text-[var(--coral)]" /><span><strong className="block text-[var(--navy)]">Private by design</strong>Your text stays in the browser</span></div>
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-white/70 px-4 py-3 text-sm text-[var(--muted-ink)]"><Cloud size={18} className="text-[var(--coral)]" /><span><strong className="block text-[var(--navy)]">Hosted on AWS</strong>Europe (Stockholm) · eu-north-1</span></div>
         </div>
 
         <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[1.05fr_.95fr]">
@@ -124,7 +169,7 @@ export default function Home() {
                 setText(event.target.value);
                 if (error) setError("");
               }}
-              maxLength={12000}
+              maxLength={6000}
               placeholder="Paste your study text here …"
               className="min-h-64 w-full resize-y rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-4 py-4 text-base leading-7 text-[var(--ink)] outline-none transition placeholder:text-[#94989e] focus:border-[var(--navy)] focus:ring-4 focus:ring-[rgba(27,46,74,.08)] sm:min-h-72"
               aria-describedby={error ? "form-error" : "text-meta"}
@@ -132,7 +177,7 @@ export default function Home() {
             />
             <div id="text-meta" className="mt-2 flex justify-between text-sm text-[var(--muted-ink)]">
               <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
-              <span>{text.length.toLocaleString("en-US")} / 12,000 characters</span>
+              <span>{text.length.toLocaleString("en-US")} / 6,000 characters</span>
             </div>
 
             <fieldset className="mt-6">
@@ -159,10 +204,10 @@ export default function Home() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !workerReady}
               className="mt-5 flex min-h-13 w-full items-center justify-center gap-2.5 rounded-2xl bg-[var(--navy)] px-5 py-3.5 text-base font-bold text-white shadow-[0_10px_26px_rgba(27,46,74,.2)] transition hover:-translate-y-0.5 hover:bg-[#243f64] disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--navy)]"
             >
-              {loading ? <><LoaderCircle className="animate-spin" size={19} aria-hidden="true" />Processing your text …</> : <><Sparkles size={19} aria-hidden="true" />{mode === "simplify" ? "Simplify the text" : "Summarize the text"}</>}
+              {!workerReady ? <><LoaderCircle className="animate-spin" size={19} aria-hidden="true" />Loading AI runtime …</> : loading ? <><LoaderCircle className="animate-spin" size={19} aria-hidden="true" />Processing your text …</> : <><Sparkles size={19} aria-hidden="true" />{mode === "simplify" ? "Simplify the text" : "Summarize the text"}</>}
             </button>
           </form>
 
@@ -185,7 +230,13 @@ export default function Home() {
               {loading ? (
                 <div className="m-auto w-full max-w-sm" aria-live="polite">
                   <div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-[var(--mint)] text-[var(--navy)]"><LoaderCircle className="animate-spin" size={25} /></div>
-                  <p className="text-center font-display text-lg font-bold text-[var(--navy)]">Making the text clearer</p>
+                  <p className="text-center font-display text-lg font-bold text-[var(--navy)]">{loadingMessage}</p>
+                  {modelProgress !== null && (
+                    <div className="mt-4" aria-label={`Model download ${modelProgress}% complete`}>
+                      <div className="h-2 overflow-hidden rounded-full bg-[#e5e9e5]"><span className="block h-full rounded-full bg-[var(--coral)] transition-[width]" style={{ width: `${modelProgress}%` }} /></div>
+                      <p className="mt-2 text-center text-xs text-[var(--muted-ink)]">{modelProgress}% · downloaded once, then cached by your browser</p>
+                    </div>
+                  )}
                   <div className="mt-6 space-y-3" aria-hidden="true"><span className="skeleton block h-3 w-full rounded-full" /><span className="skeleton block h-3 w-[92%] rounded-full" /><span className="skeleton block h-3 w-[76%] rounded-full" /></div>
                 </div>
               ) : result ? (
@@ -201,10 +252,13 @@ export default function Home() {
                 </div>
               )}
             </div>
-            <p className="mt-4 text-center text-xs leading-5 text-[var(--muted-ink)]">Automatic text rules can miss context. Check important facts against the original.</p>
+            <p className="mt-4 text-center text-xs leading-5 text-[var(--muted-ink)]">Generated locally with the open-source LaMini-FLAN-T5 model. AI can make mistakes, so check important facts against the original.</p>
           </section>
         </div>
       </section>
+      <footer className="relative z-10 mx-auto -mt-10 w-full max-w-6xl px-5 pb-10 text-center text-xs leading-5 text-[var(--muted-ink)] sm:px-8">
+        Model: <a className="underline underline-offset-2 hover:text-[var(--navy)]" href="https://huggingface.co/Xenova/LaMini-Flan-T5-248M" target="_blank" rel="noreferrer">LaMini-FLAN-T5-248M</a> · CC BY-NC 4.0 · Non-commercial student project
+      </footer>
     </main>
   );
 }
