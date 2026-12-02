@@ -20,22 +20,22 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as { text?: unknown; mode?: unknown };
   } catch {
-    return NextResponse.json({ error: "Förfrågan kunde inte läsas." }, { status: 400 });
+    return NextResponse.json({ error: "The request could not be read." }, { status: 400 });
   }
 
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const mode: TransformMode = body.mode === "summarize" ? "summarize" : "simplify";
-  if (!text) return NextResponse.json({ error: "Klistra in en text innan du fortsätter." }, { status: 400 });
-  if (text.length > MAX_INPUT_LENGTH) return NextResponse.json({ error: "Texten är för lång. Använd högst 12 000 tecken." }, { status: 400 });
+  if (!text) return NextResponse.json({ error: "Paste some text before you continue." }, { status: 400 });
+  if (text.length > MAX_INPUT_LENGTH) return NextResponse.json({ error: "The text is too long. Use no more than 12,000 characters." }, { status: 400 });
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    return NextResponse.json({ error: "AI-tjänsten är inte konfigurerad ännu. Lägg till serverns API-nyckel och försök igen." }, { status: 503 });
+    return NextResponse.json({ error: "The AI service has not been configured yet. Add the server API key and try again." }, { status: 503 });
   }
 
   const instructions = mode === "simplify"
-    ? "Skriv om texten på tydlig, enkel svenska för en elev. Behåll alla viktiga fakta och förklara svåra ord kort när det behövs. Använd korta stycken. Svara endast med den förenklade texten."
-    : "Sammanfatta texten på tydlig svenska. Ta bara med huvudidéerna och de viktigaste fakta. Gör svaret betydligt kortare än originalet. Använd korta stycken eller punktlista när det förbättrar tydligheten. Svara endast med sammanfattningen.";
+    ? "Rewrite the text in clear, simple English for a student. Keep all important facts and briefly explain difficult terms when needed. Use short paragraphs. Respond only with the simplified text."
+    : "Summarize the text in clear English. Include only the main ideas and most important facts. Make the response significantly shorter than the original. Use short paragraphs or bullet points when that improves clarity. Respond only with the summary.";
 
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
@@ -52,14 +52,14 @@ export async function POST(request: Request) {
 
     if (!response.ok) {
       console.error("OpenAI request failed", response.status);
-      return NextResponse.json({ error: "AI-tjänsten svarar inte just nu. Försök igen om en stund." }, { status: 502 });
+      return NextResponse.json({ error: "The AI service is not responding right now. Please try again in a moment." }, { status: 502 });
     }
 
     const result = extractText(await response.json());
-    if (!result) return NextResponse.json({ error: "AI-tjänsten gav inget svar. Försök igen." }, { status: 502 });
+    if (!result) return NextResponse.json({ error: "The AI service returned no response. Please try again." }, { status: 502 });
     return NextResponse.json({ result });
   } catch (error) {
     console.error("OpenAI request error", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: "AI-tjänsten svarar inte just nu. Försök igen om en stund." }, { status: 502 });
+    return NextResponse.json({ error: "The AI service is not responding right now. Please try again in a moment." }, { status: 502 });
   }
 }
