@@ -44,7 +44,7 @@ export default function Home() {
       const data = (await response.json()) as { result?: string; error?: string };
 
       if (!response.ok || !data.result) {
-        throw new Error(data.error || "The AI service is not responding right now.");
+        throw new Error(data.error || "The text tool could not process your request.");
       }
 
       setResult(data.result);
@@ -52,7 +52,7 @@ export default function Home() {
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "The AI service is not responding right now. Please try again in a moment.",
+          : "The text tool could not process your request. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -69,7 +69,7 @@ export default function Home() {
     <main className="min-h-screen overflow-hidden bg-[var(--paper)] text-[var(--ink)]">
       <div className="soft-grid" aria-hidden="true" />
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8 sm:py-7">
-        <a className="flex items-center gap-3" href="#top" aria-label="StudyClear AI, home">
+        <a className="flex items-center gap-3" href="#top" aria-label="StudyClear, home">
           <span className="grid size-10 place-items-center rounded-xl bg-[var(--navy)] text-white shadow-[0_8px_24px_rgba(27,46,74,.18)]">
             <BookOpenText size={21} strokeWidth={2.2} />
           </span>
@@ -78,7 +78,7 @@ export default function Home() {
           </span>
         </a>
         <span className="rounded-full border border-[var(--line)] bg-white/70 px-3 py-1.5 text-sm font-medium text-[var(--muted-ink)] backdrop-blur">
-          AI support for studying
+          Free study tool
         </span>
       </header>
 
@@ -86,14 +86,14 @@ export default function Home() {
         <div className="mx-auto mb-9 max-w-3xl text-center sm:mb-12">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-[var(--mint)] px-3.5 py-2 text-sm font-semibold text-[var(--navy)]">
             <Sparkles size={16} aria-hidden="true" />
-            From complex to clear
+            Free · no account needed
           </div>
           <h1 className="font-display text-[clamp(2.6rem,7vw,5.25rem)] font-bold leading-[0.98] tracking-[-0.055em] text-[var(--navy)]">
             Understand more.<br />
             <span className="text-[var(--coral)]">Study smarter.</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[var(--muted-ink)] sm:text-xl">
-            Paste in a difficult text and get it explained in simpler words or summarized into the key points.
+            Paste in a difficult text and make it easier to read or extract the key sentences—instantly and without a paid API.
           </p>
         </div>
 
@@ -136,7 +136,7 @@ export default function Home() {
             </div>
 
             <fieldset className="mt-6">
-              <legend className="eyebrow mb-3">Step 2 · Choose what the AI should do</legend>
+              <legend className="eyebrow mb-3">Step 2 · Choose what the tool should do</legend>
               <div className="grid grid-cols-2 gap-3">
                 <label className={`mode-card ${mode === "simplify" ? "mode-card-active" : ""}`}>
                   <input className="sr-only" type="radio" name="mode" value="simplify" checked={mode === "simplify"} onChange={() => setMode("simplify")} />
@@ -162,7 +162,7 @@ export default function Home() {
               disabled={loading}
               className="mt-5 flex min-h-13 w-full items-center justify-center gap-2.5 rounded-2xl bg-[var(--navy)] px-5 py-3.5 text-base font-bold text-white shadow-[0_10px_26px_rgba(27,46,74,.2)] transition hover:-translate-y-0.5 hover:bg-[#243f64] disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--navy)]"
             >
-              {loading ? <><LoaderCircle className="animate-spin" size={19} aria-hidden="true" />AI is working …</> : <><Sparkles size={19} aria-hidden="true" />{mode === "simplify" ? "Simplify the text" : "Summarize the text"}</>}
+              {loading ? <><LoaderCircle className="animate-spin" size={19} aria-hidden="true" />Processing your text …</> : <><Sparkles size={19} aria-hidden="true" />{mode === "simplify" ? "Simplify the text" : "Summarize the text"}</>}
             </button>
           </form>
 
@@ -197,11 +197,11 @@ export default function Home() {
                 <div className="m-auto max-w-xs text-center text-[var(--muted-ink)]">
                   <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl bg-[var(--mint)] text-[var(--navy)]"><WandSparkles size={28} strokeWidth={1.8} aria-hidden="true" /></div>
                   <p className="font-display text-xl font-bold text-[var(--navy)]">Your result will appear here</p>
-                  <p className="mt-2 leading-7">Add some text, choose an option, and let AI help you.</p>
+                  <p className="mt-2 leading-7">Add some text, choose an option, and get a free result.</p>
                 </div>
               )}
             </div>
-            <p className="mt-4 text-center text-xs leading-5 text-[var(--muted-ink)]">AI can make mistakes. Check important facts against the original text.</p>
+            <p className="mt-4 text-center text-xs leading-5 text-[var(--muted-ink)]">Automatic text rules can miss context. Check important facts against the original.</p>
           </section>
         </div>
       </section>
